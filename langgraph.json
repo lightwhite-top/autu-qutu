@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "game_article": "./src/game_wechat_agent/workflows/game_article/graph.py:compiled_graph"
+  },
+  "env": ".env.langgraph"
+}

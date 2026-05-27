@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# uv / virtualenv
+.venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.langgraph.example
+
+# Runtime artifacts
+artifacts/
+outputs/
+browser-data/
+downloads/
+.langgraph_api/
+.langgraph-dev.pid
+*.log
+!logs/**/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
