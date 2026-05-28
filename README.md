@@ -28,6 +28,25 @@ uv run mypy src
 - 风险审核
 - 发布包输出
 
+## 简化用法：输入游戏名生成文章
+
+当前推荐先使用 `draft-game-article` 命令：输入一个游戏名，系统会搜索近期热点，
+自动选择评分最高的方向，并生成文章草稿、图片提示词、来源列表和风险提示。
+
+```powershell
+uv run game-wechat-agent draft-game-article 三角洲行动
+uv run game-wechat-agent draft-game-article 穿越火线
+```
+
+默认不会真实生成图片，只输出图片提示词；如需调用图片生成接口，可增加：
+
+```powershell
+uv run game-wechat-agent draft-game-article 三角洲行动 --generate-images
+```
+
+该简化流程不接入微信公众号发布，也不会自动发文。命令会直接输出文章标题、
+摘要、Markdown 正文、图片提示词和来源列表，供人工继续编辑。
+
 ## LangGraph Studio
 
 本项目支持 LangGraph 官方 Studio 调试：

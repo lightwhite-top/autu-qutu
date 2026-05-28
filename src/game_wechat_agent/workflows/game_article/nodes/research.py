@@ -10,11 +10,18 @@ def research_selected_topic(state: GameArticleState) -> GameArticleState:
     """为已选选题创建结构化研究材料。"""
 
     topic = state["selected_topic"]
+    raw_hotspots = {
+        record.title: record
+        for record in state.get("raw_hotspots", [])
+    }
     sources = [
         SourceReference(
             title=source_title,
+            url=raw_hotspots[source_title].url if source_title in raw_hotspots else None,
             source=source_title,
-            confidence=0.6,
+            confidence=raw_hotspots[source_title].extraction_confidence
+            if source_title in raw_hotspots
+            else 0.6,
         )
         for source_title in topic.source_titles
     ]

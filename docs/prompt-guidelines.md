@@ -91,6 +91,8 @@
 | Agent | Prompt 文件 | 主要职责 |
 | --- | --- | --- |
 | `GameIndustryAnalyst` | `src/game_wechat_agent/prompts/agents/game_industry_analyst.md` | 游戏行业深度分析和写作角度提炼 |
+| `SearchQueryPlanner` | `src/game_wechat_agent/prompts/agents/search_query_planner.md` | 根据游戏名规划近期热点搜索关键词 |
+| `TopicSelector` | `src/game_wechat_agent/prompts/agents/topic_selector.md` | 从候选热点中自动选择写作选题 |
 | `WechatLongformWriter` | `src/game_wechat_agent/prompts/agents/wechat_longform_writer.md` | 微信公众号长文草稿、标题和摘要 |
 | `AIGameSignalResearcher` | `src/game_wechat_agent/prompts/agents/ai_game_signal_researcher.md` | AI 与游戏交叉选题的信号补充 |
 | `VisualDirector` | `src/game_wechat_agent/prompts/agents/visual_director.md` | 封面图与正文配图提示词规划 |

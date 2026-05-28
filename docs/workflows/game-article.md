@@ -4,6 +4,32 @@
 
 运行时行为应只依赖本仓库代码、配置和 `src/game_wechat_agent/prompts/agents/` 下的项目内 prompt，不依赖 Codex skills、外部 skill repo、个人 prompt 目录或 IDE 专属能力。
 
+## 当前推荐入口
+
+当前先不接入微信公众号发布，推荐使用“输入游戏名直出文章包”的简化入口：
+
+```powershell
+uv run game-wechat-agent draft-game-article 三角洲行动
+uv run game-wechat-agent draft-game-article 穿越火线
+```
+
+该入口对应 LangGraph Studio 中的 `auto_game_article` 图。入口状态只需要传入：
+
+```json
+{
+  "game_name": "三角洲行动",
+  "enable_image_generation": false
+}
+```
+
+简化流程会先让轻量模型根据 `game_name` 规划近期热点搜索词，覆盖新闻、版本更新、
+玩家讨论、商业化/赛事/联动等角度；随后并行执行真实搜索，整理候选热点，再让轻量模型
+自动选择最适合写作的选题，最后生成文章草稿、图片提示词和来源列表。它不会进入
+`human_select_topic` / `human_final_review` 两个人工 interrupt，也不会自动发布。
+
+如果需要真实生成图片，可把 `enable_image_generation` 设为 `true`，或命令行增加
+`--generate-images`。默认只生成图片提示词，避免草稿阶段消耗图片额度。
+
 ## 目标
 
 - 发现浏览器或搜索来源中的游戏行业热点。
@@ -16,6 +42,7 @@
 
 建议 workflow 入口状态包含：
 
+- `game_name`: 简化入口使用的游戏名，例如“三角洲行动”“穿越火线”。传入后会优先围绕该游戏搜索近期热点。
 - `account_profile`: 公众号定位、读者画像、栏目偏好、语气和禁区。
 - `source_config`: 热点来源配置、采集范围、时间窗口和优先级。
 - `run_goal`: 本次运行目标，例如日更选题、深度长文、事件复盘或专题策划。
@@ -161,6 +188,27 @@ START
   -> risk_reviewer
   -> build_final_package
   -> human_final_review
+  -> END
+```
+
+简化自动文章图 `auto_game_article` 的结构如下：
+
+```text
+START
+  -> load_account_profile
+  -> plan_game_hotspot_queries    # 轻量模型根据 game_name 生成搜索关键词列表
+  -> collect_game_hotspots        # 并行执行搜索并过滤低质量结果
+  -> normalize_and_cluster_topics
+  -> score_candidate_topics
+  -> select_topic_with_model      # 轻量模型从候选热点中自动选题
+  -> research_selected_topic
+  -> route_analysis_depth
+  -> build_analysis_brief
+  -> ai_game_signal_researcher (conditional)
+  -> plan_article_outline
+  -> wechat_longform_writer
+  -> visual_director
+  -> generate_image_assets (optional)
   -> END
 ```
 

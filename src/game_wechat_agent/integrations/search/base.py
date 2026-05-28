@@ -306,3 +306,39 @@ DEFAULT_GAME_HOTSPOT_QUERIES: tuple[SearchQuery, ...] = (
         tags=["公司动态", "商业化"],
     ),
 )
+
+
+def build_game_hotspot_queries(game_name: str) -> tuple[SearchQuery, ...]:
+    """为单个游戏构造近期热点搜索词。
+
+    这些查询面向“输入游戏名后生成文章”的简化流程，覆盖新闻、版本更新、
+    玩家讨论和商业化/赛事等常见角度。返回结构化 `SearchQuery`，方便继续复用
+    现有搜索质量过滤和热点转换链路。
+    """
+
+    normalized = game_name.strip()
+    if not normalized:
+        raise ValueError("游戏名不能为空")
+
+    return (
+        SearchQuery(
+            query=f"{normalized} 最近 热点 新闻 更新",
+            source="bocha-game-recent-news",
+            tags=[normalized, "近期热点", "游戏新闻"],
+        ),
+        SearchQuery(
+            query=f"{normalized} 版本更新 活动 赛季 公告",
+            source="bocha-game-update-signal",
+            tags=[normalized, "版本更新", "官方动态"],
+        ),
+        SearchQuery(
+            query=f"{normalized} 玩家讨论 争议 评价 社区",
+            source="bocha-game-community-signal",
+            tags=[normalized, "玩家讨论", "社区舆论"],
+        ),
+        SearchQuery(
+            query=f"{normalized} 商业化 电竞 赛事 联动 数据",
+            source="bocha-game-industry-signal",
+            tags=[normalized, "商业化", "行业观察"],
+        ),
+    )

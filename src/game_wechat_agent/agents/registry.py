@@ -55,6 +55,18 @@ def build_default_registry() -> AgentRegistry:
                 "game_industry_analyst.md",
                 ModelProfileName.REASONING,
             ),
+            "search_query_planner": _definition(
+                "search_query_planner",
+                "根据游戏名规划近期热点搜索关键词。",
+                "search_query_planner.md",
+                ModelProfileName.SCREENING,
+            ),
+            "topic_selector": _definition(
+                "topic_selector",
+                "从搜索候选热点中自动选择最适合写作的选题。",
+                "topic_selector.md",
+                ModelProfileName.SCREENING,
+            ),
             "wechat_longform_writer": _definition(
                 "wechat_longform_writer",
                 "微信公众号长文起草与润色。",

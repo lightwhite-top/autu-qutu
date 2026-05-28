@@ -8,6 +8,8 @@ def test_default_registry_loads_project_owned_prompts() -> None:
         "ai_game_signal_researcher",
         "game_industry_analyst",
         "risk_reviewer",
+        "search_query_planner",
+        "topic_selector",
         "visual_director",
         "wechat_longform_writer",
     )

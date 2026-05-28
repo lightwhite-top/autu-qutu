@@ -4,6 +4,7 @@ from game_wechat_agent.integrations.search.base import (
     DEFAULT_GAME_HOTSPOT_QUERIES,
     SearchQuery,
     SearchResult,
+    build_game_hotspot_queries,
     search_results_to_hotspots,
 )
 from game_wechat_agent.integrations.search.base import (
@@ -19,6 +20,7 @@ __all__ = [
     "BrowserSearchHotspotCollector",
     "SearchQuery",
     "SearchResult",
+    "build_game_hotspot_queries",
     "search_results_to_hotspots",
 ]
 

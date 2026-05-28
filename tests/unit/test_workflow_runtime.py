@@ -4,7 +4,11 @@ import base64
 
 from game_wechat_agent.integrations.image_generation.openai_compatible import ImageGenerationResult
 from game_wechat_agent.workflows.game_article.nodes.analysis import should_enrich_ai_game
-from game_wechat_agent.workflows.game_article.nodes.images import _persist_image_result
+from game_wechat_agent.workflows.game_article.nodes.images import (
+    _ensure_game_name,
+    _normalize_image_plan,
+    _persist_image_result,
+)
 from game_wechat_agent.workflows.game_article.state import (
     CandidateTopic,
     HotspotRecord,
@@ -38,7 +42,30 @@ def test_should_enrich_ai_game_detects_ai_signal() -> None:
 def test_image_plan_model_keeps_negative_prompt() -> None:
     plan = ImagePlan(cover="封面提示词", inline=["正文图"])
 
-    assert "版权" in plan.negative_prompt
+    assert "低清晰度" in plan.negative_prompt
+
+
+def test_image_prompt_prefix_keeps_game_name_without_copyright_tail() -> None:
+    prompt = _ensure_game_name("燃爆战场封面图", "三角洲行动")
+
+    assert "三角洲行动" in prompt
+    assert "不要使用官方" not in prompt
+    assert "LOGO" not in prompt
+
+
+def test_image_plan_limits_inline_count_and_varies_sizes() -> None:
+    plan = ImagePlan(
+        cover="封面",
+        inline=["图1", "图2", "图3"],
+        cover_size="1536x1024",
+        inline_sizes=["1024x1024", "1024x1024", "1024x1024"],
+    )
+
+    normalized = _normalize_image_plan(plan, "无畏契约")
+
+    assert len(normalized.inline) == 2
+    assert all("无畏契约" in prompt for prompt in normalized.inline)
+    assert len(set(normalized.inline_sizes)) == 2
 
 
 def test_persist_image_result_writes_b64_json(tmp_path) -> None:

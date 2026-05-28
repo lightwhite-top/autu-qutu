@@ -1,12 +1,21 @@
 import pytest
-from pydantic import ValidationError
 
 from game_wechat_agent.config.settings import AppSettings
 
 
-def test_settings_reject_missing_llm_credentials() -> None:
-    with pytest.raises(ValidationError, match="缺少必要的大模型配置"):
-        AppSettings(_env_file=None)
+def test_settings_load_without_llm_until_provider_is_used() -> None:
+    settings = AppSettings(_env_file=None)
+
+    assert settings.missing_llm_credentials == ["LLM_API_BASE", "LLM_API_KEY"]
+    with pytest.raises(ValueError, match="缺少必要的大模型配置"):
+        _ = settings.provider_settings
+
+
+def test_settings_can_resolve_bocha_without_llm_credentials() -> None:
+    settings = AppSettings(_env_file=None, BOCHA_API_KEY="bocha-key")
+
+    assert settings.bocha_configured is True
+    assert settings.bocha_settings.api_key == "bocha-key"
 
 
 def test_settings_resolves_model_profiles() -> None:

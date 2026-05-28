@@ -14,12 +14,17 @@ from game_wechat_agent.workflows.game_article.nodes.analysis import (
     route_analysis_depth,
     should_enrich_ai_game,
 )
-from game_wechat_agent.workflows.game_article.nodes.hotspot_collectors import collect_game_hotspots
+from game_wechat_agent.workflows.game_article.nodes.hotspot_collectors import (
+    collect_game_hotspots,
+    plan_game_hotspot_queries,
+)
 from game_wechat_agent.workflows.game_article.nodes.images import (
     generate_image_assets,
     generate_image_plan,
 )
+from game_wechat_agent.workflows.game_article.nodes.pdf import export_article_pdf
 from game_wechat_agent.workflows.game_article.nodes.research import research_selected_topic
+from game_wechat_agent.workflows.game_article.nodes.result import build_article_result
 from game_wechat_agent.workflows.game_article.nodes.review import (
     build_final_package,
     review_article_package,
@@ -27,6 +32,7 @@ from game_wechat_agent.workflows.game_article.nodes.review import (
 from game_wechat_agent.workflows.game_article.nodes.topic_filter import (
     normalize_and_cluster_topics,
     score_candidate_topics,
+    select_topic_with_model,
 )
 from game_wechat_agent.workflows.game_article.nodes.writer import write_article_draft
 from game_wechat_agent.workflows.game_article.state import (
@@ -92,6 +98,20 @@ def human_select_topic(state: GameArticleState) -> GameArticleState:
         "selected_topic": selected,
         "topic_review_status": "approved",
         "topic_review_reason": resume.reason or "",
+    }
+
+
+def auto_select_top_topic(state: GameArticleState) -> GameArticleState:
+    """自动选择评分最高的候选选题，用于游戏名直出文章的简化流程。"""
+
+    candidates = state.get("candidate_topics", [])
+    if not candidates:
+        raise ValueError("没有可供自动选择的候选选题")
+    selected = candidates[0]
+    return {
+        "selected_topic": selected,
+        "topic_review_status": "approved",
+        "topic_review_reason": "自动选择评分最高的近期热点",
     }
 
 
@@ -185,6 +205,59 @@ def build_graph() -> StateGraph[GameArticleState]:
     return graph
 
 
+def build_auto_article_graph() -> StateGraph[GameArticleState]:
+    """构造输入游戏名后自动生成文章包的简化图。
+
+    该图复用完整流程的搜索、分析、写作、图片规划和风险审核节点，但跳过
+    两个人工 interrupt，也不接入微信公众号发布。适合“输入游戏名 -> 搜热点 ->
+    生成文章草稿”的日常用法。
+    """
+
+    graph = StateGraph(GameArticleState)
+    graph.add_node("load_account_profile", load_account_profile)
+    graph.add_node("plan_game_hotspot_queries", plan_game_hotspot_queries)
+    graph.add_node("collect_game_hotspots", collect_game_hotspots)
+    graph.add_node("normalize_and_cluster_topics", normalize_and_cluster_topics)
+    graph.add_node("score_candidate_topics", score_candidate_topics)
+    graph.add_node("select_topic_with_model", select_topic_with_model)
+    graph.add_node("research_selected_topic", research_selected_topic)
+    graph.add_node("route_analysis_depth", route_analysis_depth)
+    graph.add_node("build_analysis_brief", build_analysis_brief)
+    graph.add_node("enrich_ai_game_signal", enrich_ai_game_signal)
+    graph.add_node("plan_article_outline", plan_article_outline)
+    graph.add_node("write_article_draft", write_article_draft)
+    graph.add_node("generate_image_plan", generate_image_plan)
+    graph.add_node("generate_image_assets", generate_image_assets)
+    graph.add_node("export_article_pdf", export_article_pdf)
+    graph.add_node("build_article_result", build_article_result)
+
+    graph.add_edge(START, "load_account_profile")
+    graph.add_edge("load_account_profile", "plan_game_hotspot_queries")
+    graph.add_edge("plan_game_hotspot_queries", "collect_game_hotspots")
+    graph.add_edge("collect_game_hotspots", "normalize_and_cluster_topics")
+    graph.add_edge("normalize_and_cluster_topics", "score_candidate_topics")
+    graph.add_edge("score_candidate_topics", "select_topic_with_model")
+    graph.add_edge("select_topic_with_model", "research_selected_topic")
+    graph.add_edge("research_selected_topic", "route_analysis_depth")
+    graph.add_edge("route_analysis_depth", "build_analysis_brief")
+    graph.add_conditional_edges(
+        "build_analysis_brief",
+        should_enrich_ai_game,
+        {
+            "enrich_ai_game_signal": "enrich_ai_game_signal",
+            "plan_article_outline": "plan_article_outline",
+        },
+    )
+    graph.add_edge("enrich_ai_game_signal", "plan_article_outline")
+    graph.add_edge("plan_article_outline", "write_article_draft")
+    graph.add_edge("write_article_draft", "generate_image_plan")
+    graph.add_edge("generate_image_plan", "generate_image_assets")
+    graph.add_edge("generate_image_assets", "export_article_pdf")
+    graph.add_edge("export_article_pdf", "build_article_result")
+    graph.add_edge("build_article_result", END)
+    return graph
+
+
 def _resolve_selected_topic(
     candidates: Sequence[CandidateTopic],
     resume: TopicSelectionResume,
@@ -203,4 +276,5 @@ def _resolve_selected_topic(
     raise ValueError("选择选题时必须提供 selected_topic_index 或 selected_topic_title")
 
 
-compiled_graph = build_graph().compile()
+compiled_graph = build_auto_article_graph().compile()
+auto_article_graph = compiled_graph

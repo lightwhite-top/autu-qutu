@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from langgraph.types import Command
 
 from game_wechat_agent.workflows.common.checkpoints import build_memory_checkpointer
-from game_wechat_agent.workflows.game_article.graph import build_graph
+from game_wechat_agent.workflows.game_article.graph import build_auto_article_graph, build_graph
 from game_wechat_agent.workflows.game_article.nodes import hotspot_collectors
 from game_wechat_agent.workflows.game_article.state import (
     AIGameBrief,
@@ -14,6 +15,7 @@ from game_wechat_agent.workflows.game_article.state import (
     HotspotRecord,
     ImagePlan,
     ReviewFinding,
+    TopicSelectionDecision,
 )
 
 
@@ -54,6 +56,12 @@ def _workflow_inputs(*, ai_topic: bool = False) -> dict[str, Any]:
             risks=["避免夸大规模化程度。"],
         ),
         "outline_input": ["开场", "事实层", "行业判断", "风险边界"],
+        "topic_selection_decision": TopicSelectionDecision(
+            selected_index=0,
+            reason="测试中自动选择第一个候选。",
+            writing_angle="从行业变化角度展开。",
+            risk_notes=["需要人工复核来源覆盖。"],
+        ),
         "article_output_input": ArticleDraft(
             title_candidates=[f"{title}：游戏行业真正该看的不只是热闹"],
             summary="文章摘要。",
@@ -164,3 +172,18 @@ def test_workflow_routes_ai_game_enrichment_when_topic_matches() -> None:
     assert "__interrupt__" in second
     snapshot = workflow.get_state(config)
     assert snapshot.values["ai_game_brief"].relevance == "high"
+
+
+def test_auto_article_workflow_generates_package_without_interrupts() -> None:
+    workflow = build_auto_article_graph().compile()
+    result = workflow.invoke(_workflow_inputs())
+
+    assert "__interrupt__" not in result
+    assert result["topic_review_status"] == "approved"
+    assert result["topic_review_reason"] == "测试中自动选择第一个候选。"
+    assert result["selected_topic"].title == "国产独立游戏进入 Steam 愿望单榜单"
+    assert result["article_output"].markdown.startswith("# 国产独立游戏")
+    assert result["article_result"].markdown_draft.startswith("# 国产独立游戏")
+    assert result["article_result"].pdf_path
+    assert Path(result["article_result"].pdf_path).exists()
+    assert "final_package" not in result

@@ -12,10 +12,12 @@ from game_wechat_agent.workflows.common.state import NodeExecutionMetadata, Sour
 class AccountProfile(BaseModel):
     """用于指导选题匹配和写作风格的公众号定位。"""
 
-    name: str = "游戏行业观察"
-    audience: str = "关注游戏产品、公司、商业化和行业趋势的从业者"
-    style: str = "克制、清晰、有观点，避免标题党和未经证实的爆料"
-    focus_tags: list[str] = Field(default_factory=lambda: ["游戏行业", "产品分析", "商业化"])
+    name: str = "游戏热点观察"
+    audience: str = "关注热门游戏动态、版本变化、玩家讨论和行业趋势的玩家与从业者"
+    style: str = "玩家视角、开头有爆点、表达直接，有事实边界但不写成资料汇编"
+    focus_tags: list[str] = Field(
+        default_factory=lambda: ["游戏热点", "玩家讨论", "版本更新", "产品分析"]
+    )
 
 
 class HotspotRecord(BaseModel):
@@ -68,6 +70,23 @@ class CandidateTopic(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+class PlannedSearchQuery(BaseModel):
+    """轻量模型为单游戏热点搜索规划的结构化查询。"""
+
+    query: str
+    source: str
+    tags: list[str] = Field(default_factory=list)
+
+
+class TopicSelectionDecision(BaseModel):
+    """自动选题模型返回的可解释选择结果。"""
+
+    selected_index: int
+    reason: str
+    writing_angle: str = ""
+    risk_notes: list[str] = Field(default_factory=list)
+
+
 class ResearchNote(BaseModel):
     """传给大纲和写作节点的研究材料。"""
 
@@ -100,7 +119,9 @@ class ImagePlan(BaseModel):
 
     cover: str
     inline: list[str] = Field(default_factory=list)
-    negative_prompt: str = "避免商标、官方截图、真人肖像和受版权保护角色。"
+    cover_size: str = "1536x1024"
+    inline_sizes: list[str] = Field(default_factory=lambda: ["1024x1536", "1536x1024"])
+    negative_prompt: str = "避免低清晰度、主体混乱、文字乱码、比例严重变形、过曝或过暗。"
     prompt_source: str = "VisualDirector"
 
 
@@ -109,6 +130,7 @@ class GeneratedImageAsset(BaseModel):
 
     role: Literal["cover", "inline"]
     prompt: str
+    size: str = "1024x1024"
     provider: str
     model: str
     output_path: str | None = None
@@ -162,14 +184,32 @@ class ArticlePackage(BaseModel):
     unresolved_risks: list[str]
 
 
+class ArticleResult(BaseModel):
+    """自动文章图结束时直接展示给用户的草稿结果。"""
+
+    selected_topic: str
+    title_candidates: list[str]
+    summary: str
+    markdown_draft: str
+    cover_image_prompt: str
+    inline_image_prompts: list[str]
+    generated_images: list[GeneratedImageAsset] = Field(default_factory=list)
+    sources: list[SourceReference]
+    pdf_path: str | None = None
+
+
 class GameArticleState(TypedDict, total=False):
     """游戏文章工作流节点共享的 LangGraph 状态。"""
 
+    game_name: str
     account_profile: AccountProfile
+    planned_search_queries: list[PlannedSearchQuery]
+    hotspot_queries: list[str]
     raw_hotspots: list[HotspotRecord]
     normalized_hotspots: list[HotspotRecord]
     candidate_topics: list[CandidateTopic]
     selected_topic: CandidateTopic
+    topic_selection_decision: TopicSelectionDecision
     topic_review_status: Literal["pending", "approved", "cancelled"]
     topic_review_reason: str
     research_note: ResearchNote
@@ -187,8 +227,10 @@ class GameArticleState(TypedDict, total=False):
     image_plan: ImagePlan
     enable_image_generation: bool
     generated_images: list[GeneratedImageAsset]
+    pdf_path: str
     review_findings_input: list[ReviewFinding]
     review_findings: list[ReviewFinding]
+    article_result: ArticleResult
     final_package: ArticlePackage
     final_review_status: Literal["pending", "approved", "rejected"]
     final_review_reason: str

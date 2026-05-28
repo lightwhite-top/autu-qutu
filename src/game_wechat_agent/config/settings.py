@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from pydantic import Field, HttpUrl, SecretStr, TypeAdapter, model_validator
+from pydantic import Field, HttpUrl, SecretStr, TypeAdapter
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from game_wechat_agent.config.providers import (
@@ -49,24 +49,25 @@ class AppSettings(BaseSettings):
     bocha_freshness: str = Field(default="oneWeek", alias="BOCHA_FRESHNESS")
     bocha_summary: bool = Field(default=True, alias="BOCHA_SUMMARY")
 
-    @model_validator(mode="after")
-    def validate_llm_credentials(self) -> AppSettings:
-        """缺少必要第三方大模型配置时立即失败。"""
+    @property
+    def missing_llm_credentials(self) -> list[str]:
+        """返回缺失的大模型配置项，供 CLI 和运行时节点生成明确错误。"""
 
         missing = []
         if self.llm_api_base is None:
             missing.append("LLM_API_BASE")
         if self.llm_api_key is None or not self.llm_api_key.get_secret_value():
             missing.append("LLM_API_KEY")
-        if missing:
-            joined = ", ".join(missing)
-            raise ValueError(f"缺少必要的大模型配置：{joined}")
-        return self
+        return missing
 
     @property
     def provider_settings(self) -> ProviderSettings:
         """构造客户端工厂使用的供应商配置。"""
 
+        missing = self.missing_llm_credentials
+        if missing:
+            joined = ", ".join(missing)
+            raise ValueError(f"缺少必要的大模型配置：{joined}")
         assert self.llm_api_base is not None
         assert self.llm_api_key is not None
         return ProviderSettings(
