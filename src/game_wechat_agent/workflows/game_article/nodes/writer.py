@@ -3,30 +3,33 @@
 from __future__ import annotations
 
 from game_wechat_agent.agents.registry import build_default_registry
-from game_wechat_agent.workflows.game_article.state import GameArticleState
+from game_wechat_agent.workflows.common.llm import invoke_agent_json
+from game_wechat_agent.workflows.game_article.state import ArticleDraft, GameArticleState
 
 
 def write_article_draft(state: GameArticleState) -> GameArticleState:
-    """使用专属写作 Agent prompt 起草 Markdown 文章。"""
+    """使用专属写作 Agent prompt 起草结构化 Markdown 文章。"""
 
-    writer_prompt = build_default_registry().get("wechat_longform_writer").load_prompt()
-    topic = state["selected_topic"]
-    outline = state["outline"]
-    title = f"{topic.title}：游戏行业真正该看的不只是热闹"
-    body = [
-        f"# {title}",
-        "",
-        f"> 本文基于当前公开信息和可追溯来源，讨论“{topic.title}”背后的行业含义。",
-        "",
-    ]
-    for index, section in enumerate(outline, start=1):
-        body.extend(
-            [
-                f"## {index}. {section}",
-                "",
-                "这里应结合真实检索资料展开论证，避免用未经证实的信息替代事实。",
-                "",
-            ]
-        )
-    body.append(f"<!-- prompt: {writer_prompt.splitlines()[0] if writer_prompt else 'writer'} -->")
-    return {"article_draft": "\n".join(body)}
+    if "article_output_input" in state:
+        output = state["article_output_input"]
+        return {"article_output": output, "article_draft": output.markdown}
+
+    agent = build_default_registry().get("wechat_longform_writer")
+    ai_game_brief = state.get("ai_game_brief")
+    output, metadata = invoke_agent_json(
+        node_name="write_article_draft",
+        agent=agent,
+        user_payload={
+            "topic": state["selected_topic"].model_dump(mode="json"),
+            "research_note": state["research_note"].model_dump(mode="json"),
+            "analysis_brief": state["analysis_brief"],
+            "ai_game_brief": ai_game_brief.model_dump(mode="json") if ai_game_brief else None,
+            "outline": state["outline"],
+        },
+        output_model=ArticleDraft,
+    )
+    return {
+        "article_output": output,
+        "article_draft": output.markdown,
+        "node_metadata": [*state.get("node_metadata", []), metadata],
+    }

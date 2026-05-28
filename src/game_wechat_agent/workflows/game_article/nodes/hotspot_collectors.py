@@ -15,7 +15,8 @@ def collect_game_hotspots(state: GameArticleState) -> GameArticleState:
     """采集真实热点记录。
 
     调用方可以直接传入 `raw_hotspots`。如果没有传入，则使用博查 AI Search
-    执行默认游戏行业查询；缺少博查配置时会明确失败，不生成模拟数据。
+    执行默认游戏行业查询；缺少博查配置时会明确失败，不生成模拟数据。博查派生结果
+    会在搜索集成层进行质量过滤和降级，调用方传入的记录则保留给后续标准化与评分校验。
     """
 
     configured = state.get("raw_hotspots")

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import httpx
 import typer
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from rich import print
 
+from game_wechat_agent.agents.registry import build_default_registry
 from game_wechat_agent.config.settings import AppSettings, load_settings
 from game_wechat_agent.integrations.image_generation.openai_compatible import (
     OpenAICompatibleImageClient,
@@ -18,8 +19,15 @@ from game_wechat_agent.integrations.search.base import (
 from game_wechat_agent.integrations.search.bocha import BochaSearchClient
 from game_wechat_agent.llm.client_factory import ModelClientFactory, OpenAICompatibleChatClient
 from game_wechat_agent.llm.model_profiles import ModelProfileName
+from game_wechat_agent.workflows.common.llm import invoke_agent_json
 
 app = typer.Typer(help="游戏行业微信公众号文章工作流工具。")
+
+
+class _WorkflowSmokeResult(BaseModel):
+    """工作流 LLM helper 烟测使用的最小结构化输出。"""
+
+    message: str
 
 
 def _load_settings_or_exit() -> AppSettings:
@@ -70,6 +78,20 @@ def smoke_llm() -> None:
         ]
     )
     print({"response": content})
+
+
+@app.command()
+def smoke_workflow_llm() -> None:
+    """通过工作流 LLM helper 做一次真实结构化调用测试。"""
+
+    agent = build_default_registry().get("game_industry_analyst")
+    result, metadata = invoke_agent_json(
+        node_name="smoke_workflow_llm",
+        agent=agent,
+        user_payload={"instruction": "请返回 JSON：{\"message\":\"配置可用\"}"},
+        output_model=_WorkflowSmokeResult,
+    )
+    print({"response": result.model_dump(), "metadata": metadata.model_dump()})
 
 
 @app.command()

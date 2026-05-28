@@ -47,10 +47,9 @@ def parse_bocha_results(raw: dict[str, object], query: SearchQuery) -> list[Sear
     for item in values:
         if not isinstance(item, dict):
             continue
-        title = _string_value(item.get("name")) or _string_value(item.get("title"))
-        snippet = _string_value(item.get("summary")) or _string_value(item.get("snippet"))
-        if not title or not snippet:
-            continue
+        # 空标题或空摘要交给质量控制层记录过滤原因，避免在解析阶段静默丢失。
+        title = _string_value(item.get("name")) or _string_value(item.get("title")) or ""
+        snippet = _string_value(item.get("summary")) or _string_value(item.get("snippet")) or ""
         source = _string_value(item.get("siteName")) or query.source
         results.append(
             SearchResult(

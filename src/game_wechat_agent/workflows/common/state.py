@@ -31,3 +31,13 @@ class HumanReviewRequest(BaseModel):
     summary: str
     options: list[str] = Field(default_factory=list)
     risks: list[str] = Field(default_factory=list)
+
+
+class NodeExecutionMetadata(BaseModel):
+    """记录节点执行所用 profile 和输出形态，便于 Studio 调试。"""
+
+    node: str
+    agent: str | None = None
+    model_profile: str | None = None
+    output_schema: str | None = None
+    external_call: bool = False
